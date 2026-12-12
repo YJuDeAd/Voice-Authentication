@@ -67,6 +67,8 @@ EXCLUDED_FILENAMES = {
     "aux",
 }
 
+EXCLUDED_DIRS = {"__pycache__", "voiceprints", "vault"}
+
 EXCLUDED_PREFIXES = ("test_", "verify_", "benchmark_")
 
 CUSTOMER_README = """# VoiceAuth for Windows 11
@@ -93,9 +95,12 @@ def compute_sha256(file_path: str) -> str:
 def should_include_runtime(rel_path: str, filename: str) -> bool:
     """Strictly filter out developer markdown docs, tests, C++/C# sources, and secrets."""
     norm = rel_path.replace("\\", "/")
-    if "/__pycache__/" in norm or norm.startswith("__pycache__/"):
+    parts = [p.lower() for p in norm.split("/") if p]
+    if any(part in EXCLUDED_DIRS or part.startswith(".") for part in parts[:-1]):
         return False
     lower = filename.lower()
+    if lower == ".env" or lower.startswith(".env."):
+        return False
     if lower in EXCLUDED_FILENAMES:
         return False
     if lower.startswith(EXCLUDED_PREFIXES) and lower.endswith((".py", ".exe")):
@@ -117,7 +122,9 @@ def collect_runtime_files(base_dir: str = BASE_DIR) -> List[Tuple[str, str]]:
         if not os.path.isdir(folder_path):
             continue
         for root, dirs, files in os.walk(folder_path):
-            dirs[:] = sorted(d for d in dirs if d != "__pycache__" and not d.startswith("."))
+            dirs[:] = sorted(
+                d for d in dirs if d.lower() not in EXCLUDED_DIRS and not d.startswith(".")
+            )
             for file in sorted(files):
                 full = os.path.join(root, file)
                 if not os.path.isfile(full):
